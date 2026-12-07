@@ -89,7 +89,13 @@ jobs:
           CEM_CAMPAIGN_MAX_MINUTES: ${{ inputs.max_minutes || '170' }}
           CEM_SKIP_MIGRATE: '1'
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx tsx scripts/index-campaign.ts
+        run: |
+          for attempt in 1 2 3 4 5; do
+            npx tsx scripts/index-campaign.ts && exit 0
+            echo "campaign attempt $attempt failed; retrying in 15s"
+            sleep 15
+          done
+          exit 1
 
       - name: Upload campaign report
         if: always()
