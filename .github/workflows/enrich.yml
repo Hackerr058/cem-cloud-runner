@@ -1,0 +1,66 @@
+name: CEM enrich partials
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: Records to enrich
+        required: false
+        default: "20"
+      max_minutes:
+        description: Time limit
+        required: false
+        default: "5"
+  schedule:
+    - cron: '0 5 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cem-cloud-index
+  cancel-in-progress: false
+
+jobs:
+  enrich:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout CEM
+        uses: actions/checkout@v4
+        with:
+          repository: Hackerr058/Claude-Ecosystem-Manager
+          token: ${{ secrets.CEM_REPO_TOKEN }}
+          path: cem
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: cem/package-lock.json
+
+      - name: Install dependencies
+        working-directory: cem
+        run: npm ci
+
+      - name: Prepare data directory
+        working-directory: cem
+        run: mkdir -p data
+
+      - name: Enrich partial listings
+        working-directory: cem
+        env:
+          CEM_DB_URL: ${{ secrets.CEM_DB_URL }}
+          CEM_DB_AUTH_TOKEN: ${{ secrets.CEM_DB_AUTH_TOKEN }}
+          CEM_ENRICH_LIMIT: ${{ inputs.limit || '200' }}
+          CEM_ENRICH_MAX_MINUTES: ${{ inputs.max_minutes || '45' }}
+        run: npx tsx scripts/enrich-partial.ts
+
+      - name: Upload enrichment report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: enrich-report
+          path: cem/data/enrich-report.json
+          if-no-files-found: ignore
