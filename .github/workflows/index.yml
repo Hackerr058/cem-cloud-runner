@@ -78,6 +78,7 @@ jobs:
             claudebazaar,openskills,skills-sh,skillsdirectory,smithery,
             skillmd,lobehub-skills,agentskills-codes,skilld,agensi,mcp-so
           CEM_CAMPAIGN_MAX_MINUTES: ${{ inputs.max_minutes || '170' }}
+          CEM_SKIP_MIGRATE: '1'
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npx tsx scripts/index-campaign.ts
 
