@@ -58,7 +58,13 @@ jobs:
           CEM_DB_URL: ${{ secrets.CEM_DB_URL }}
           CEM_DB_AUTH_TOKEN: ${{ secrets.CEM_DB_AUTH_TOKEN }}
           CEM_VALIDATION_ALLOW_REMOTE: 'true'
-        run: npm run validate:install-security -- --max-batches ${{ inputs.max_batches || '0' }}
+        run: |
+          for attempt in 1 2 3; do
+            npm run validate:install-security -- --max-batches ${{ inputs.max_batches || '0' }} && exit 0
+            echo "validation attempt $attempt failed; retrying in 10s"
+            sleep 10
+          done
+          exit 1
 
       - name: Upload validation report
         if: always()

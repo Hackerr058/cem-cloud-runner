@@ -55,7 +55,13 @@ jobs:
           CEM_DB_AUTH_TOKEN: ${{ secrets.CEM_DB_AUTH_TOKEN }}
           CEM_ENRICH_LIMIT: ${{ inputs.limit || '200' }}
           CEM_ENRICH_MAX_MINUTES: ${{ inputs.max_minutes || '45' }}
-        run: npx tsx scripts/enrich-partial.ts
+        run: |
+          for attempt in 1 2 3; do
+            npx tsx scripts/enrich-partial.ts && exit 0
+            echo "enrich attempt $attempt failed; retrying in 10s"
+            sleep 10
+          done
+          exit 1
 
       - name: Upload enrichment report
         if: always()
