@@ -4,13 +4,15 @@ on:
   workflow_dispatch:
     inputs:
       source_ids:
-        description: Comma-separated CEM source IDs
+        description: Comma-separated CEM source IDs (empty = all, priority order)
         required: false
-        default: gh-agentsmd-agents-md
+        default: ""
       max_minutes:
         description: Campaign time limit in minutes
         required: false
-        default: "10"
+        default: "170"
+  schedule:
+    - cron: '0 */6 * * *'
 
 permissions:
   contents: read
@@ -22,7 +24,7 @@ concurrency:
 jobs:
   index:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 200
     steps:
       - name: Checkout CEM
         uses: actions/checkout@v4
@@ -52,8 +54,30 @@ jobs:
           CEM_DB_URL: ${{ secrets.CEM_DB_URL }}
           CEM_DB_AUTH_TOKEN: ${{ secrets.CEM_DB_AUTH_TOKEN }}
           CEM_SOURCE_IDS: ${{ inputs.source_ids }}
-          CEM_PRIORITY_SOURCES: ${{ inputs.source_ids }}
-          CEM_CAMPAIGN_MAX_MINUTES: ${{ inputs.max_minutes }}
+          CEM_PRIORITY_SOURCES: >-
+            gh-agentsmd-agents-md,gh-itamarzand88-awesome-agent-conventions,
+            gh-khasky-awesome-agents-md,gh-alihesari-awesome-agents-md,
+            gh-patrickjs-awesome-cursorrules,gh-sanjeed5-awesome-cursor-rules-mdc,
+            gh-steipete-agent-rules,gh-fcakyon-claude-codex-settings,
+            gh-feiskyer-claude-code-settings,gh-anthropics-skills,
+            gh-addyosmani-agent-skills,gh-trailofbits-skills-curated,
+            gh-tech-leads-club-agent-skills,gh-superclaude-org-superclaude-framework,
+            gh-yeachan-heo-oh-my-claudecode,gh-subinium-awesome-claude-code,
+            gh-sujayjayjay-awesome-claude-code-skills,gh-abdalkaderdev-awesome-coding-agent-skills,
+            gh-composiohq-awesome-claude-skills,gh-iflytek-skillhub,
+            gh-iliasabk-claude-plugins-radar,gh-omgits0mar-awesome-claude-code-extensions,
+            gh-rdmgator12-awesome-claude-plugins,gh-iskandaryv-awesome-claude-skills,
+            gh-linklyai-best-skills,gh-jeremylongshore-tons-of-skills-marketplace,
+            gh-voltagent-awesome-claude-code-subagents,gh-voltagent-awesome-agent-skills,
+            gh-affaan-m-everything-claude-code,gh-bnerdy-everything-claude-code,
+            gh-wshobson-agents,gh-davila7-claude-code-templates,
+            gh-gsd-build-get-shit-done,gh-hesreallyhim-awesome-claude-code,
+            gh-ianwieds-awesome-claude-code,gh-github-awesome-copilot,
+            gh-punkpeye-awesome-mcp-servers,gh-modelcontextprotocol-servers,
+            claudemarketplaces,claudemarketplace-net,claudecodemarketplaces,
+            claudebazaar,openskills,skills-sh,skillsdirectory,smithery,
+            skillmd,lobehub-skills,agentskills-codes,skilld,agensi,mcp-so
+          CEM_CAMPAIGN_MAX_MINUTES: ${{ inputs.max_minutes || '170' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npx tsx scripts/index-campaign.ts
 
