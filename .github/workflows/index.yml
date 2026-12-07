@@ -48,12 +48,21 @@ jobs:
         working-directory: cem
         run: mkdir -p data
 
+      - name: Select source queue
+        working-directory: cem
+        shell: bash
+        run: |
+          if [ -n "${{ inputs.source_ids }}" ]; then
+            echo "CEM_SOURCE_IDS=${{ inputs.source_ids }}" >> "$GITHUB_ENV"
+          else
+            echo "CEM_SOURCE_IDS=$(paste -sd, config/generated-source-ids.txt)" >> "$GITHUB_ENV"
+          fi
+
       - name: Index selected sources
         working-directory: cem
         env:
           CEM_DB_URL: ${{ secrets.CEM_DB_URL }}
           CEM_DB_AUTH_TOKEN: ${{ secrets.CEM_DB_AUTH_TOKEN }}
-          CEM_SOURCE_IDS: ${{ inputs.source_ids }}
           CEM_PRIORITY_SOURCES: >-
             gh-agentsmd-agents-md,gh-itamarzand88-awesome-agent-conventions,
             gh-khasky-awesome-agents-md,gh-alihesari-awesome-agents-md,
