@@ -1,0 +1,66 @@
+name: CEM cloud index
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_ids:
+        description: Comma-separated CEM source IDs
+        required: false
+        default: gh-agentsmd-agents-md
+      max_minutes:
+        description: Campaign time limit in minutes
+        required: false
+        default: "10"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cem-cloud-index
+  cancel-in-progress: false
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout CEM
+        uses: actions/checkout@v4
+        with:
+          repository: Hackerr058/Claude-Ecosystem-Manager
+          token: ${{ secrets.CEM_REPO_TOKEN }}
+          path: cem
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: cem/package-lock.json
+
+      - name: Install dependencies
+        working-directory: cem
+        run: npm ci
+
+      - name: Prepare data directory
+        working-directory: cem
+        run: mkdir -p data
+
+      - name: Index selected sources
+        working-directory: cem
+        env:
+          CEM_DB_URL: ${{ secrets.CEM_DB_URL }}
+          CEM_DB_AUTH_TOKEN: ${{ secrets.CEM_DB_AUTH_TOKEN }}
+          CEM_SOURCE_IDS: ${{ inputs.source_ids }}
+          CEM_PRIORITY_SOURCES: ${{ inputs.source_ids }}
+          CEM_CAMPAIGN_MAX_MINUTES: ${{ inputs.max_minutes }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx tsx scripts/index-campaign.ts
+
+      - name: Upload campaign report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: campaign-report
+          path: cem/data/index-campaign-report.json
+          if-no-files-found: ignore
