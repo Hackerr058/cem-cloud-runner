@@ -1,0 +1,69 @@
+name: CEM validate installs
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_batches:
+        description: Maximum validation batches (0 = all)
+        required: false
+        default: "1"
+  schedule:
+    - cron: '30 3 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cem-cloud-index
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout CEM
+        uses: actions/checkout@v4
+        with:
+          repository: Hackerr058/Claude-Ecosystem-Manager
+          token: ${{ secrets.CEM_REPO_TOKEN }}
+          path: cem
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: cem/package-lock.json
+
+      - name: Install dependencies
+        working-directory: cem
+        run: npm ci
+
+      - name: Prepare data directory
+        working-directory: cem
+        run: mkdir -p data
+
+      - name: Dry run
+        working-directory: cem
+        env:
+          CEM_DB_URL: ${{ secrets.CEM_DB_URL }}
+          CEM_DB_AUTH_TOKEN: ${{ secrets.CEM_DB_AUTH_TOKEN }}
+          CEM_VALIDATION_ALLOW_REMOTE: 'true'
+        run: npm run validate:install-security -- --dry-run --max-batches 1
+
+      - name: Validate installs and security
+        working-directory: cem
+        env:
+          CEM_DB_URL: ${{ secrets.CEM_DB_URL }}
+          CEM_DB_AUTH_TOKEN: ${{ secrets.CEM_DB_AUTH_TOKEN }}
+          CEM_VALIDATION_ALLOW_REMOTE: 'true'
+        run: npm run validate:install-security -- --max-batches ${{ inputs.max_batches || '0' }}
+
+      - name: Upload validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-report
+          path: cem/data/validation-report.json
+          if-no-files-found: ignore
