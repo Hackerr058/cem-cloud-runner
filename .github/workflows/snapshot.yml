@@ -80,6 +80,20 @@ jobs:
           done
           exit 1
 
+      - name: Enrich partial records locally
+        working-directory: cem
+        env:
+          CEM_DB_URL: ${{ github.workspace }}/cem/data/cem-snapshot.db
+          CEM_ENRICH_LIMIT: '200'
+          CEM_ENRICH_MAX_MINUTES: '30'
+        run: npx tsx scripts/enrich-partial.ts || true
+
+      - name: Validate installs and security locally
+        working-directory: cem
+        env:
+          CEM_DB_URL: ${{ github.workspace }}/cem/data/cem-snapshot.db
+        run: npm run validate:install-security -- --max-batches 5 || true
+
       - name: Checkpoint snapshot
         working-directory: cem
         env:
