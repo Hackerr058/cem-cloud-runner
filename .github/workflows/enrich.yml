@@ -11,8 +11,7 @@ on:
         description: Time limit
         required: false
         default: "5"
-  schedule:
-    - cron: '0 5 * * *'
+  # schedule disabled while Turso writes are blocked
 
 permissions:
   contents: read

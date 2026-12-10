@@ -7,8 +7,7 @@ on:
         description: Maximum validation batches (0 = all)
         required: false
         default: "1"
-  schedule:
-    - cron: '30 3 * * *'
+  # schedule disabled while Turso writes are blocked
 
 permissions:
   contents: read

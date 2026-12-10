@@ -1,0 +1,115 @@
+name: CEM cloud snapshot index
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_minutes:
+        description: Campaign time limit in minutes
+        required: false
+        default: "150"
+  schedule:
+    - cron: '0 */6 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cem-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Checkout CEM
+        uses: actions/checkout@v4
+        with:
+          repository: Hackerr058/Claude-Ecosystem-Manager
+          token: ${{ secrets.CEM_REPO_TOKEN }}
+          path: cem
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: cem/package-lock.json
+
+      - name: Install dependencies
+        working-directory: cem
+        run: npm ci
+
+      - name: Prepare data directory
+        working-directory: cem
+        run: mkdir -p data
+
+      - name: Restore snapshot from release
+        continue-on-error: true
+        working-directory: cem
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download cem-snapshot -R Hackerr058/cem-cloud-runner --pattern 'cem-snapshot.db.gz' --dir data --clobber
+          gunzip -c data/cem-snapshot.db.gz > data/cem-snapshot.db
+
+      - name: Export Turso snapshot if missing
+        if: hashFiles('cem/data/cem-snapshot.db') == ''
+        working-directory: cem
+        env:
+          CEM_DB_URL: ${{ secrets.CEM_DB_URL }}
+          CEM_DB_AUTH_TOKEN: ${{ secrets.CEM_DB_AUTH_TOKEN }}
+        run: npx tsx scripts/export-turso-to-sqlite.ts --out data/cem-snapshot.db --report data/export-report.json
+
+      - name: Select source queue
+        working-directory: cem
+        shell: bash
+        run: echo "CEM_SOURCE_IDS=$(paste -sd, config/generated-source-ids.txt)" >> "$GITHUB_ENV"
+
+      - name: Index snapshot locally
+        working-directory: cem
+        env:
+          CEM_DB_URL: ${{ github.workspace }}/cem/data/cem-snapshot.db
+          CEM_SKIP_MIGRATE: '1'
+          CEM_CAMPAIGN_MAX_MINUTES: ${{ inputs.max_minutes || '150' }}
+        run: |
+          for attempt in 1 2 3; do
+            npx tsx scripts/index-campaign.ts && exit 0
+            echo "snapshot index attempt $attempt failed; retrying in 15s"
+            sleep 15
+          done
+          exit 1
+
+      - name: Checkpoint snapshot
+        working-directory: cem
+        env:
+          CEM_DB_URL: ${{ github.workspace }}/cem/data/cem-snapshot.db
+        run: npm run db:checkpoint
+
+      - name: Compress snapshot
+        working-directory: cem
+        run: gzip -1 -c data/cem-snapshot.db > data/cem-snapshot.db.gz
+
+      - name: Publish snapshot release
+        working-directory: cem
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view cem-snapshot -R Hackerr058/cem-cloud-runner >/dev/null 2>&1 || \
+            gh release create cem-snapshot -R Hackerr058/cem-cloud-runner \
+              --title "CEM cloud snapshot database" \
+              --notes "Indexed SQLite snapshot produced in the cloud. Loaded into Turso when writes are available."
+          size=$(stat -c%s data/cem-snapshot.db.gz)
+          if [ "$size" -ge 2000000000 ]; then
+            echo "Snapshot asset is >= 2 GB ($size bytes); splitting is required."
+            exit 1
+          fi
+          gh release upload cem-snapshot data/cem-snapshot.db.gz -R Hackerr058/cem-cloud-runner --clobber
+
+      - name: Upload campaign report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snapshot-campaign-report
+          path: cem/data/index-campaign-report.json
+          if-no-files-found: ignore
